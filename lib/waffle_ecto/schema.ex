@@ -97,23 +97,28 @@ defmodule Waffle.Ecto.Schema do
 
       # Allow casting Plug.Uploads
       {field, upload = %{__struct__: Plug.Upload}}, fields ->
-        [{field, {upload, scope}} | fields]
+        # --- ADDED LINE ---
+        upload_with_meta = %{upload | meta: %{field: field}}
+        [{field, {upload_with_meta, scope}} | fields]
 
       # Allow casting binary data structs
       {field, upload = %{filename: filename, binary: binary}}, fields
       when is_binary(filename) and is_binary(binary) ->
-        [{field, {upload, scope}} | fields]
+        upload_with_meta = Map.put(upload, :meta, %{field: field})
+        [{field, {upload_with_meta, scope}} | fields]
 
       {field, upload = %{filename: filename, path: path}}, fields
       when is_binary(filename) and is_binary(path) ->
         path = String.trim(path)
         upload = %{upload | path: path}
-        if path_allowed?(path, options), do: [{field, {upload, scope}} | fields], else: fields
+        upload_with_meta = Map.put(upload, :meta, %{field: field})
+        if path_allowed?(path, options), do: [{field, {upload_with_meta, scope}} | fields], else: fields
 
       # If casting a binary (path), ensure we've explicitly allowed paths
       {field, path}, fields when is_binary(path) ->
         path = String.trim(path)
-        if path_allowed?(path, options), do: [{field, {path, scope}} | fields], else: fields
+        upload_with_meta = %{meta: %{field: field}}
+        if path_allowed?(path, options), do: [{field, {path, scope, upload_with_meta}} | fields], else: fields
     end)
   end
 
